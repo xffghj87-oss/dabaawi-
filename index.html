@@ -178,19 +178,19 @@ async function act0(id,k,x){
 /* التفاصيل والتنسيق */
 function openP(id){
   const dr=$("#cm")?$("#cm").value:"";
-  const p=find(id);if(!p)return;openId=id;const j=mine(p),s=ST[p.st];let act="";
+  const p=find(id);if(!p)return;openId=id;const j=mine(p),s=ST[p.st];let acts="";
   if(AU){
     if(p.st==="full"){
       act=p.date?`<div class="card">📅 الموعد: <b>${esc(new Date(p.date).toLocaleString("ar-EG",{dateStyle:"full",timeStyle:"short"}))}</b></div>`:`<label>حدد موعد التنفيذ</label><input type="datetime-local" id="dt"><button class="btn alt" data-k="date" style="width:100%;margin-bottom:8px">حفظ الموعد</button>`;
-      if(j&&!j.c)act+=`<button class="btn" data-k="conf" style="width:100%;margin-bottom:8px">أؤكد حضوري</button>`;
-      if(p.date)act+=`<button class="btn" data-k="start" style="width:100%">بدء التنفيذ (يُستبدل من لم يؤكد)</button>`;
+      if(j&&!j.c)acts+=`<button class="btn" data-k="conf" style="width:100%;margin-bottom:8px">أؤكد حضوري</button>`;
+      if(p.date)acts+=`<button class="btn" data-k="start" style="width:100%">بدء التنفيذ (يُستبدل من لم يؤكد)</button>`;
     }
-    if(p.st==="doing")act=`<label>صورة «بعد» من نفس المكان</label><input type="file" id="af" accept="image/*"><button class="btn" data-k="done" style="width:100%;margin-top:8px">تم الإصلاح ✅</button>`;
+    if(p.st==="doing")acts=`<label>صورة «بعد» من نفس المكان</label><input type="file" id="af" accept="image/*"><button class="btn" data-k="done" style="width:100%;margin-top:8px">تم الإصلاح ✅</button>`;
   }
   sheet(`<div class="row" style="justify-content:space-between"><h2 style="margin:0;font-size:20px">${esc(p.title)}</h2><button class="chip" data-k="x">إغلاق</button></div>
   <p><span class="pill" style="background:${s[1]}">${s[0]}</span> ${p.danger?'<span class="danger">⚠️ للمختصين فقط</span>':""}</p>
   <div class="chips" style="margin-bottom:12px">${p.parts.map(x=>`<span class="chip">${esc(x.n)}${x.c?" ✓":""}</span>`).join("")||"<span class='sub'>لا مشاركين بعد. كن أول واحد!</span>"}</div>
-  ${act}
+  ${acts}
   <h3 style="margin:16px 0 4px;font-size:16px">التنسيق</h3>${p.cm.map((c,i)=>`<div class="cm"><b>${esc(c.n)}:</b> ${esc(c.t)} ${isAdm()?`<button class="chip" data-k="dc" data-i="${i}">🗑 حذف</button>`:""}</div>`).join("")}${isAdm()?`<button class="btn alt danger" data-k="dp" style="width:100%;margin-top:14px">🗑 حذف المنشور كله (مشرف)</button>`:""}
   ${AU?`<div class="row" style="margin-top:8px"><input type="text" id="cm" placeholder="مثال: إن شاء الله ننزل الساعة ٥" style="margin:0"><button class="btn" data-k="cm">إرسال</button></div>`:`<button class="btn" data-k="lg" style="width:100%;margin-top:8px">سجّل دخولك للمشاركة</button>`}`);
   $("#sb").onclick=async e=>{
