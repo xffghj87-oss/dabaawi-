@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>ضبعاوي — أصلحها بأيدينا</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#b8872b">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#faf6ee;--card:#fff;--ink:#2a2116;--mute:#7a6c58;--gold:#b8872b;--line:#eadfca;--chip:#f1e8d4}
+@media (prefers-color-scheme:dark){:root{--bg:#17130d;--card:#231d13;--ink:#f3ead8;--mute:#b3a58c;--gold:#e8c36a;--line:#3a3022;--chip:#2e2618}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Cairo,system-ui,sans-serif}
+#app{max-width:640px;margin:0 auto;min-height:100vh;padding-bottom:84px}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(10px + env(safe-area-inset-top,0px)) 14px 10px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
+header h1{margin:0;font-size:26px;color:var(--gold);font-weight:800}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);z-index:6}
+nav button{flex:1;border:0;background:none;color:var(--mute);font:inherit;padding:11px 0;font-size:14px;cursor:pointer}
+nav button.on{color:var(--gold);font-weight:800}
+button,input,textarea{font-family:inherit}
+.btn{background:var(--gold);color:#fff;border:0;border-radius:12px;padding:10px 16px;font-size:15px;font-weight:800;cursor:pointer}
+.btn.alt{background:var(--chip);color:var(--ink)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--chip);color:var(--ink);font-size:13px;padding:4px 12px;border-radius:99px;cursor:pointer}
+.chip.on{background:var(--gold);color:#fff;border-color:var(--gold)}
+.pad{padding:12px 14px}
+.post,.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin:0 0 12px}
+.post h3{margin:10px 0 4px;font-size:19px}.post p{margin:0 0 8px;line-height:1.7}
+.img{width:100%;border-radius:14px;max-height:380px;object-fit:cover;margin:6px 0}
+.sub{color:var(--mute);font-size:13px}
+.needs{background:var(--chip);border-radius:12px;padding:8px 12px;font-size:14px;margin:8px 0 10px;line-height:1.8}
+.row{display:flex;gap:10px;align-items:center}
+.av{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--gold);color:#fff;font-weight:800;font-size:19px;flex:none}
+.pill{display:inline-block;color:#fff;border-radius:99px;padding:2px 12px;font-size:12px;font-weight:600;white-space:nowrap}
+.fab{position:fixed;left:16px;bottom:calc(72px + env(safe-area-inset-bottom,0px));z-index:7;background:var(--gold);color:#fff;border:0;border-radius:99px;padding:14px 22px;font-size:16px;font-weight:800;box-shadow:0 4px 14px rgba(0,0,0,.3);cursor:pointer}
+#sheet{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:flex-end;z-index:20}
+#sheet.show{display:flex}
+#sb{background:var(--bg);width:100%;max-width:640px;margin:0 auto;max-height:92%;overflow:auto;border-radius:20px 20px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px))}
+input[type=text],input[type=number],input[type=password],input[type=datetime-local],textarea{width:100%;font:inherit;padding:9px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);margin:4px 0 10px}
+label{font-size:14px;color:var(--mute)}
+#toast{position:fixed;bottom:130px;left:50%;transform:translateX(-50%);background:#2a2116;color:#fff;padding:10px 18px;border-radius:99px;font-size:14px;display:none;z-index:40;max-width:90%;text-align:center}
+#ban{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);left:8px;right:8px;max-width:620px;margin:0 auto;background:#d93636;color:#fff;border-radius:14px;padding:12px 14px;font-weight:600;z-index:50;display:none;cursor:pointer}
+.danger{color:#d93636;font-weight:800;font-size:13px}
+.cm{font-size:14px;border-top:1px dashed var(--line);padding:6px 0}
+.ph{width:49%;border-radius:12px;aspect-ratio:4/3;object-fit:cover}.ph.w{width:100%}
+</style>
+</head>
+<body>
+<div id="app"><header><h1>ضبعاوي</h1><button class="chip" id="hb"></button></header><main id="main"></main></div>
+<button class="fab" id="fab">＋ منشور جديد</button>
+<nav id="nav"><button data-v="feed">📋 المنشورات</button><button data-v="honor">🏆 لوحة الشرف</button><button data-v="me">👤 أنا</button></nav>
+<div id="ban"></div><div id="sheet"><div id="sb"></div></div><div id="toast" role="status"></div>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,sendPasswordResetEmail} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,collection,doc,setDoc,getDoc,updateDoc,onSnapshot,query,orderBy,limit,runTransaction} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+/* ===== ضع إعدادات مشروع Firebase هنا (الخطوات في README.md) ===== */
+const FB={apiKey:"AIzaSyDUpqpr88V5LDNtZ3VHDUxwqJqup4RZ9lg",authDomain:"dabaawi-3951b.firebaseapp.com",projectId:"dabaawi-3951b",appId:"1:723966811881:web:50d8d0183a46cc4178da78"};
+/* ================================================================ */
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const safe=u=>/^(data:image\/jpeg;base64,|https:\/\/)/.test(u||"")?u:"";
+const SK=["كهربائي","سباك","نجار","مبلّط سيراميك","عامل دهان","عامل نظافة","أي شخص"];
+const ST={open:["مفتوحة","#d93636"],full:["اكتمل العدد","#e8890c"],doing:["جارٍ التنفيذ","#2b7de0"],done:["تم الإصلاح ✅","#2f9e5f"]};
+function toast(t){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",3200)}
+function sheet(h){$("#sb").innerHTML=h;$("#sheet").classList.add("show")}
+function closeSheet(){$("#sheet").classList.remove("show");openId=null}
+$("#sheet").addEventListener("click",e=>{if(e.target.id==="sheet")closeSheet()});
+if(!FB.apiKey||FB.apiKey==="YOUR_API_KEY"){$("#main").innerHTML=`<div class="pad"><div class="card"><b>الموقع جاهز، ناقصه إعدادات Firebase.</b><p>افتح README.md واتبع الخطوات، ثم الصق الإعدادات في أول ملف index.html.</p></div></div>`;$("#fab").style.display="none";throw new Error("no firebase config")}
+
+const app=initializeApp(FB),auth=getAuth(app),db=getFirestore(app);
+let AU=null,ME=null,P=[],here=null,flt="all",view="feed",openId=null,first=true,seenBan=0;
+
+/* أدوات */
+const hav=(a,b,c,d)=>{const r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 12742000*Math.asin(Math.sqrt(x))};
+const dist=p=>here&&p.la!=null?hav(here.la,here.ln,p.la,p.ln):null;
+const fm=d=>d==null?"":d<1000?Math.round(d)+" م":(d/1000).toFixed(1)+" كم";
+const ago=t=>{const s=(Date.now()-t)/1000,r=new Intl.RelativeTimeFormat("ar",{numeric:"auto"});return s<3600?r.format(-Math.max(1,Math.round(s/60)),"minute"):s<86400?r.format(-Math.round(s/3600),"hour"):r.format(-Math.round(s/86400),"day")};
+const img=file=>new Promise(r=>{const f=new FileReader();f.onload=()=>{const i=new Image();i.onload=()=>{const k=Math.min(1,640/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=i.width*k;c.height=i.height*k;c.getContext("2d").drawImage(i,0,0,c.width,c.height);r(c.toDataURL("image/jpeg",.6))};i.onerror=()=>r("");i.src=f.result};f.onerror=()=>r("");f.readAsDataURL(file)});
+const gps=(ms=8000)=>new Promise(r=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>r({la:p.coords.latitude,ln:p.coords.longitude}),()=>r(null),{enableHighAccuracy:true,timeout:ms}):r(null));
+const mutate=(id,fn)=>runTransaction(db,async t=>{const ref=doc(db,"posts",id),s=await t.get(ref);if(!s.exists())throw Error("المنشور غير موجود");const p=s.data();fn(p);t.set(ref,p)});
+const find=id=>P.find(p=>p.id===id);
+const mine=p=>AU&&p.parts.find(x=>x.u===AU.uid);
+function honorList(){const m={};P.filter(p=>p.st==="done").forEach(p=>p.parts.forEach(x=>{const v=m[x.u]||(m[x.u]={u:x.u,n:x.n,p:0,f:0});v.p+=10;v.f++}));return Object.values(m).sort((a,b)=>b.p-a.p)}
+const myPts=()=>honorList().find(v=>AU&&v.u===AU.uid)?.p||0;
+
+/* الدخول */
+onAuthStateChanged(auth,async u=>{
+  AU=u;if(!u){ME=null;draw();return}
+  try{const s=await getDoc(doc(db,"users",u.uid));if(s.exists())ME=s.data();else if(!ME)ME={name:(u.email||"ضبعاوي").split("@")[0],phone:"",skills:["أي شخص"]}}catch(e){if(!ME)ME={name:"ضبعاوي",phone:"",skills:["أي شخص"]}}
+  here=await gps(6000);draw()
+});
+const errAr=e=>({"auth/email-already-in-use":"هذا البريد مسجل من قبل","auth/weak-password":"كلمة السر ضعيفة (6 أحرف على الأقل)","auth/invalid-credential":"البريد أو كلمة السر غير صحيحة","auth/invalid-email":"البريد غير صحيح","auth/too-many-requests":"محاولات كثيرة، انتظر قليلًا","auth/network-request-failed":"لا يوجد اتصال بالإنترنت"}[e.code]||"حدث خطأ، حاول مرة أخرى");
+function login(up){
+  let sel=[];
+  sheet(`<h2 style="margin-top:0">${up?"حساب جديد":"تسجيل الدخول"}</h2>
+  ${up?`<p style="color:var(--mute);margin-top:0">بريدك ورقمك للتواصل فقط ولا يظهران لأحد، ويظهر اسمك الأول فقط.</p><label>اسمك الأول</label><input type="text" id="nm" maxlength="20"><label>رقم التليفون</label><input type="text" id="ph0" inputmode="tel" dir="ltr" autocomplete="tel">`:""}
+  <label>البريد الإلكتروني</label><input type="text" id="em" inputmode="email" dir="ltr" autocomplete="email">
+  <label>كلمة السر</label><input type="password" id="pw" dir="ltr" autocomplete="${up?"new-password":"current-password"}">
+  ${up?`<label>مهاراتك</label><div class="chips" id="sk" style="margin:6px 0 14px">${SK.map(s=>`<button type="button" class="chip" data-s="${s}">${s}</button>`).join("")}</div>`:""}
+  <button class="btn" id="go" style="width:100%">${up?"إنشاء الحساب":"دخول"}</button>
+  <div class="row" style="margin-top:12px"><button class="chip" id="sw">${up?"عندي حساب":"حساب جديد"}</button>${up?"":'<button class="chip" id="fg">نسيت كلمة السر</button>'}</div>`);
+  if(up)$("#sk").onclick=e=>{const s=e.target.dataset.s;if(!s)return;sel=sel.includes(s)?sel.filter(x=>x!==s):[...sel,s];e.target.classList.toggle("on")};
+  $("#sw").onclick=()=>login(!up);
+  if(!up)$("#fg").onclick=async()=>{const em=$("#em").value.trim();if(!em)return toast("اكتب بريدك أولًا");try{await sendPasswordResetEmail(auth,em);toast("أرسلنا رابط تغيير كلمة السر لبريدك")}catch(e){toast(errAr(e))}};
+  $("#go").onclick=async()=>{
+    const em=$("#em").value.trim(),pw=$("#pw").value;
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em))return toast("اكتب بريدًا إلكترونيًا صحيحًا");
+    if(pw.length<6)return toast("كلمة السر 6 أحرف على الأقل");
+    try{
+      if(up){
+        const n=$("#nm").value.trim(),ph=$("#ph0").value.replace(/[\s-]/g,"");
+        if(!n)return toast("اكتب اسمك أولًا");
+        if(!/^\+?\d{10,15}$/.test(ph))return toast("اكتب رقم تليفون صحيحًا");
+        const c=await createUserWithEmailAndPassword(auth,em,pw),prof={name:n,email:em,phone:ph,skills:sel.length?sel:["أي شخص"]};
+        await setDoc(doc(db,"users",c.user.uid),prof);ME=prof;
+      }else await signInWithEmailAndPassword(auth,em,pw);
+      try{Notification.requestPermission()}catch(e){}
+      closeSheet();draw();toast("أهلًا بك في ضبعاوي 💛")
+    }catch(e){toast(errAr(e))}
+  };
+}
+
+/* المنشورات */
+function card(p){
+  const s=ST[p.st],j=mine(p),d=fm(dist(p)),b=safe(p.before),a=safe(p.after);
+  return `<article class="post"><div class="row"><div class="av">${esc((p.by&&p.by.n||"؟")[0])}</div><div style="flex:1"><b>${esc(p.by&&p.by.n)}</b><div class="sub">${esc(ago(p.ts))}${p.area?" · "+esc(p.area):""}${d?" · 📍 "+d:""}</div></div><span class="pill" style="background:${s[1]}">${s[0]}</span></div>
+  <h3>${esc(p.title)}</h3>${p.danger&&p.st!=="done"?'<div class="danger">⚠️ للمختصين فقط</div>':""}${p.desc?`<p>${esc(p.desc)}</p>`:""}
+  ${b?`<img class="img" src="${esc(b)}" alt="قبل">`:""}${a?`<img class="img" src="${esc(a)}" alt="بعد">`:""}
+  <div class="needs">👥 المطلوب: <b>${p.need}</b> أشخاص (${p.skills.map(esc).join("، ")}) · انضم ${p.parts.length}<br>🧰 الأدوات: ${esc(p.tools||"لم تُذكر")}</div>
+  <div class="row">${p.st==="open"&&!j?`<button class="btn" data-a="join" data-id="${esc(p.id)}">أنا هشارك</button>`:""}${j?`<span class="chip on">انضممت ✓</span>`:""}<button class="btn alt" data-o="${esc(p.id)}">التفاصيل والتنسيق (${p.cm.length})</button></div></article>`;
+}
+function feed(){
+  const f={all:()=>true,open:p=>p.st==="open",skill:p=>ME&&(p.skills.includes("أي شخص")||p.skills.some(s=>ME.skills.includes(s)))&&p.st!=="done",done:p=>p.st==="done"}[flt];
+  const l=P.filter(f);
+  $("#main").innerHTML=`<div class="pad"><div class="chips" id="fl" style="margin-bottom:12px">${[["all","الكل"],["open","المفتوحة"],["skill","تناسب مهارتي"],["done","تمّت"]].map(x=>`<button class="chip ${flt===x[0]?"on":""}" data-f="${x[0]}">${x[1]}</button>`).join("")}</div>
+  ${l.length?l.map(card).join(""):`<div class="card" style="color:var(--mute)">لا توجد منشورات هنا بعد. اضغط «＋ منشور جديد» وكن أول من يبلّغ 💪</div>`}</div>`;
+}
+$("#main").addEventListener("click",async e=>{
+  const f=e.target.closest("[data-f]");if(f){flt=f.dataset.f;return draw()}
+  const o=e.target.closest("[data-o]");if(o)return openP(o.dataset.o);
+  const a=e.target.closest("[data-a]");if(a)return act(a.dataset.id,"join");
+});
+async function act(id,k,x){
+  if(!AU)return login();
+  try{
+    await mutate(id,p=>{
+      const j=p.parts.find(q=>q.u===AU.uid);
+      if(k==="join"){
+        if(p.st!=="open")throw Error("اكتمل العدد");if(j)throw Error("أنت منضم بالفعل");
+        if(p.danger&&!(ME.skills.some(s=>p.skills.includes(s))&&myPts()>=30))throw Error("هذه مشكلة للمختصين فقط، ولازم مهارة مثبتة بتقييم الناس");
+        p.parts.push({u:AU.uid,n:ME.name,c:false});if(p.parts.length>=p.need)p.st="full"
+      }
+      if(k==="date")p.date=x;
+      if(k==="conf"&&j)j.c=true;
+      if(k==="start"){p.parts=p.parts.filter(q=>q.c);if(!p.parts.length)throw Error("لا أحد أكد حضوره بعد");p.st="doing"}
+      if(k==="done"){p.st="done";if(x)p.after=x}
+      if(k==="cm")p.cm.push({n:ME.name,t:x})
+    });
+    toast(k==="join"?"تم تسجيلك، شكرًا 💛":k==="done"?"بارك الله فيكم! 🎉 اتسجلت النقاط":"تم")
+  }catch(e){toast(e.message||"تعذّر التنفيذ")}
+}
+
+/* التفاصيل والتنسيق */
+function openP(id){
+  const p=find(id);if(!p)return;openId=id;const j=mine(p),s=ST[p.st];let act="";
+  if(AU){
+    if(p.st==="full"){
+      act=p.date?`<div class="card">📅 الموعد: <b>${esc(new Date(p.date).toLocaleString("ar-EG",{dateStyle:"full",timeStyle:"short"}))}</b></div>`:`<label>حدد موعد التنفيذ</label><input type="datetime-local" id="dt"><button class="btn alt" data-k="date" style="width:100%;margin-bottom:8px">حفظ الموعد</button>`;
+      if(j&&!j.c)act+=`<button class="btn" data-k="conf" style="width:100%;margin-bottom:8px">أؤكد حضوري</button>`;
+      if(p.date)act+=`<button class="btn" data-k="start" style="width:100%">بدء التنفيذ (يُستبدل من لم يؤكد)</button>`;
+    }
+    if(p.st==="doing")act=`<label>صورة «بعد» من نفس المكان</label><input type="file" id="af" accept="image/*"><button class="btn" data-k="done" style="width:100%;margin-top:8px">تم الإصلاح ✅</button>`;
+  }
+  sheet(`<div class="row" style="justify-content:space-between"><h2 style="margin:0;font-size:20px">${esc(p.title)}</h2><button class="chip" data-k="x">إغلاق</button></div>
+  <p><span class="pill" style="background:${s[1]}">${s[0]}</span> ${p.danger?'<span class="danger">⚠️ للمختصين فقط</span>':""}</p>
+  <div class="chips" style="margin-bottom:12px">${p.parts.map(x=>`<span class="chip">${esc(x.n)}${x.c?" ✓":""}</span>`).join("")||"<span class='sub'>لا مشاركين بعد. كن أول واحد!</span>"}</div>
+  ${act}
+  <h3 style="margin:16px 0 4px;font-size:16px">التنسيق</h3>${p.cm.map(c=>`<div class="cm"><b>${esc(c.n)}:</b> ${esc(c.t)}</div>`).join("")}
+  ${AU?`<div class="row" style="margin-top:8px"><input type="text" id="cm" placeholder="مثال: إن شاء الله ننزل الساعة ٥" style="margin:0"><button class="btn" data-k="cm">إرسال</button></div>`:`<button class="btn" data-k="lg" style="width:100%;margin-top:8px">سجّل دخولك للمشاركة</button>`}`);
+  $("#sb").onclick=async e=>{
+    const k=e.target.dataset.k;if(!k)return;
+    if(k==="x")return closeSheet();if(k==="lg")return login();
+    let x;
+    if(k==="date"){x=$("#dt").value;if(!x)return toast("اختر الموعد")}
+    if(k==="cm"){x=$("#cm").value.trim();if(!x)return}
+    if(k==="done"){const f=$("#af").files[0];if(f){x=await img(f);if(!x)return toast("تعذّر قراءة الصورة")}}
+    await act(id,k,x)
+  };
+}
+
+/* منشور جديد */
+function addForm(){
+  if(!AU)return login();
+  let sk=[];
+  sheet(`<h2 style="margin-top:0">منشور جديد</h2>
+  <label>صورة المشكلة (مطلوبة)</label><input type="file" id="ph" accept="image/*" capture="environment" style="margin:4px 0 10px">
+  <label>عنوان المشكلة</label><input type="text" id="t" maxlength="70">
+  <label>وصف الحالة</label><textarea id="d" rows="2" maxlength="500"></textarea>
+  <label>المكان أو أقرب علامة</label><input type="text" id="ar" maxlength="60" placeholder="مثال: أمام المدرسة الابتدائية">
+  <label>المهارات المطلوبة</label><div class="chips" id="sk" style="margin:6px 0 10px">${SK.map(s=>`<button type="button" class="chip" data-s="${s}">${s}</button>`).join("")}</div>
+  <label>عدد الأشخاص المطلوب</label><input type="number" id="n" min="1" max="30" value="3">
+  <label>الأدوات المطلوبة</label><input type="text" id="tl" placeholder="مثال: سلم، دلاء، مكنسة، أسمنت" maxlength="120">
+  <label><input type="checkbox" id="dg"> مشكلة خطرة (كهرباء، غاز، أسلاك مكشوفة)</label><br>
+  <label><input type="checkbox" id="lc" checked> أضف موقعي الحالي (لتنبيه القريبين)</label>
+  <button class="btn" id="ok" style="width:100%;margin-top:12px">نشر</button>`);
+  $("#sk").onclick=e=>{const s=e.target.dataset.s;if(!s)return;sk=sk.includes(s)?sk.filter(x=>x!==s):[...sk,s];e.target.classList.toggle("on")};
+  $("#ok").onclick=async()=>{
+    const t=$("#t").value.trim(),f=$("#ph").files[0];
+    if(!f)return toast("أضف صورة للمشكلة");if(!t)return toast("اكتب عنوانًا للمشكلة");
+    $("#ok").disabled=true;
+    const b=await img(f);if(!b){$("#ok").disabled=false;return toast("تعذّر قراءة الصورة")}
+    let g=null;if($("#lc").checked){g=here||await gps();if(g)here=g}
+    const s2=sk.length?sk:["أي شخص"],id="p"+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+    try{
+      await setDoc(doc(db,"posts",id),{title:t,desc:$("#d").value.trim(),area:$("#ar").value.trim(),tools:$("#tl").value.trim(),skills:s2,need:Math.max(1,Math.min(30,+$("#n").value||1)),danger:$("#dg").checked||s2.includes("كهربائي"),st:"open",date:"",parts:[],cm:[],before:b,after:"",la:g?g.la:null,ln:g?g.ln:null,by:{u:AU.uid,n:ME.name},ts:Date.now()});
+      closeSheet();toast("تم النشر. الدور على الأهالي 💪")
+    }catch(e){$("#ok").disabled=false;toast("تعذّر النشر. تأكد من الاتصال وقواعد الأمان")}
+  };
+}
+$("#fab").onclick=addForm;
+
+/* الإشعارات */
+function notify(p,id){
+  if(!AU||!ME||!p.by||p.by.u===AU.uid||p.st!=="open")return;
+  const d=dist(p),nb=d!=null&&d<700,sk=p.skills.includes("أي شخص")||p.skills.some(s=>ME.skills.includes(s));
+  if(!nb&&!sk)return;
+  const m="منشور جديد"+(nb?" قريب منك ("+fm(d)+")":"")+": "+p.title,b=$("#ban");
+  b.textContent="🔔 "+m;b.style.display="block";b.onclick=()=>{b.style.display="none";openP(id)};clearTimeout(notify.t);notify.t=setTimeout(()=>b.style.display="none",9000);
+  try{if(Notification.permission==="granted")new Notification("ضبعاوي",{body:m})}catch(e){}
+}
+onSnapshot(query(collection(db,"posts"),orderBy("ts","desc"),limit(60)),snap=>{
+  P=snap.docs.map(d=>({...d.data(),id:d.id}));
+  if(!first&&!snap.metadata.hasPendingWrites)snap.docChanges().forEach(c=>{if(c.type==="added")notify(c.doc.data(),c.doc.id)});
+  first=false;draw();if(openId&&$("#sheet").classList.contains("show"))openP(openId)
+},()=>toast("تعذّر تحميل المنشورات"));
+
+/* لوحة الشرف وصفحتي */
+function honor(){
+  const l=honorList(),md=["🥇","🥈","🥉"];
+  $("#main").innerHTML=`<div class="pad"><h2 style="margin-top:0">🏆 لوحة شرف الضبعية</h2>${l.length?l.map((v,i)=>`<div class="card row"><div class="av">${esc(v.n[0])}</div><div style="flex:1"><b>${esc(v.n)}</b><div class="sub">${v.p} نقطة · ${v.f} إصلاح</div></div><span style="font-size:26px">${md[i]||""}</span></div>`).join(""):`<div class="card sub">لا أسماء بعد. أول إصلاح يتم يظهر فيه اسم صاحبه هنا.</div>`}</div>`;
+}
+function meView(){
+  if(!AU){$("#main").innerHTML=`<div class="pad"><div class="card"><b>أهلًا بك في ضبعاوي</b><p class="sub">سجّل دخولك لتبلّغ عن مشكلة أو تشارك في إصلاحها.</p><button class="btn" id="l1">تسجيل الدخول</button> <button class="btn alt" id="l2">حساب جديد</button></div></div>`;$("#l1").onclick=()=>login();$("#l2").onclick=()=>login(true);return}
+  const my=honorList().find(v=>v.u===AU.uid)||{p:0,f:0};
+  $("#main").innerHTML=`<div class="pad"><div class="card row"><div class="av">${esc(ME.name[0])}</div><div><b style="font-size:20px">${esc(ME.name)}</b><div class="sub">${my.p} نقطة · ${my.f} إصلاح</div><div class="sub" dir="ltr">${esc(AU.email)}</div></div></div>
+  <div class="card"><b>مهاراتي</b><div class="chips" id="sk" style="margin-top:8px">${SK.map(s=>`<button type="button" class="chip ${ME.skills.includes(s)?"on":""}" data-s="${s}">${s}</button>`).join("")}</div></div>
+  <div class="card"><b>الإشعارات</b><p class="sub" style="margin:6px 0">تصلك تنبيهات المنشورات القريبة منك ومهاراتك عندما يكون الموقع مفتوحًا.</p><button class="btn alt" id="nt">تفعيل الإشعارات</button></div>
+  <button class="btn alt" id="lo" style="width:100%">تسجيل الخروج</button></div>`;
+  $("#sk").onclick=async e=>{const s=e.target.dataset.s;if(!s)return;ME.skills=ME.skills.includes(s)?ME.skills.filter(x=>x!==s):[...ME.skills,s];if(!ME.skills.length)ME.skills=["أي شخص"];try{await updateDoc(doc(db,"users",AU.uid),{skills:ME.skills})}catch(e){}meView()};
+  $("#nt").onclick=async()=>{try{const r=await Notification.requestPermission();toast(r==="granted"?"تم تفعيل الإشعارات 🔔":"الإشعارات غير مفعّلة في المتصفح")}catch(e){toast("المتصفح لا يدعم الإشعارات")}};
+  $("#lo").onclick=()=>signOut(auth);
+}
+function draw(){
+  $("#hb").textContent=AU?(ME?ME.name:"..."):"دخول";
+  $("#hb").onclick=()=>AU?(view="me",draw()):login();
+  document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===view));
+  $("#fab").style.display=view==="feed"?"block":"none";
+  ({feed,honor,me:meView})[view]()
+}
+$("#nav").onclick=e=>{const v=e.target.dataset.v;if(v){view=v;draw()}};
+draw();
+</script>
+</body>
+</html>
