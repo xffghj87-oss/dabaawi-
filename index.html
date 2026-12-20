@@ -53,7 +53,7 @@ label{font-size:14px;color:var(--mute)}
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,sendPasswordResetEmail} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {getFirestore,collection,doc,setDoc,getDoc,updateDoc,onSnapshot,query,orderBy,limit,runTransaction} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getFirestore,collection,doc,setDoc,getDoc,updateDoc,onSnapshot,query,orderBy,limit,runTransaction,arrayUnion} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 /* ===== ضع إعدادات مشروع Firebase هنا (الخطوات في README.md) ===== */
 const FB={apiKey:"AIzaSyDUpqpr88V5LDNtZ3VHDUxwqJqup4RZ9lg",authDomain:"dabaawi-3951b.firebaseapp.com",projectId:"dabaawi-3951b",appId:"1:723966811881:web:50d8d0183a46cc4178da78"};
@@ -70,6 +70,7 @@ function closeSheet(){$("#sheet").classList.remove("show");openId=null}
 $("#sheet").addEventListener("click",e=>{if(e.target.id==="sheet")closeSheet()});
 if(!FB.apiKey||FB.apiKey==="YOUR_API_KEY"){$("#main").innerHTML=`<div class="pad"><div class="card"><b>الموقع جاهز، ناقصه إعدادات Firebase.</b><p>افتح README.md واتبع الخطوات، ثم الصق الإعدادات في أول ملف index.html.</p></div></div>`;$("#fab").style.display="none";throw new Error("no firebase config")}
 
+let SW=null;if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").then(r=>{SW=r}).catch(()=>{});
 const app=initializeApp(FB),auth=getAuth(app),db=getFirestore(app);
 let AU=null,ME=null,P=[],here=null,flt="all",view="feed",openId=null,first=true,seenBan=0;
 
@@ -146,6 +147,10 @@ $("#main").addEventListener("click",async e=>{
 async function act(id,k,x){
   if(!AU)return login();
   try{
+    if(k==="cm"){
+      await updateDoc(doc(db,"posts",id),{cm:arrayUnion({n:ME.name,t:x})});
+      toast("تم إرسال التعليق 💬");return true
+    }
     await mutate(id,p=>{
       const j=p.parts.find(q=>q.u===AU.uid);
       if(k==="join"){
@@ -157,14 +162,14 @@ async function act(id,k,x){
       if(k==="conf"&&j)j.c=true;
       if(k==="start"){p.parts=p.parts.filter(q=>q.c);if(!p.parts.length)throw Error("لا أحد أكد حضوره بعد");p.st="doing"}
       if(k==="done"){p.st="done";if(x)p.after=x}
-      if(k==="cm")p.cm.push({n:ME.name,t:x})
     });
-    toast(k==="join"?"تم تسجيلك، شكرًا 💛":k==="done"?"بارك الله فيكم! 🎉 اتسجلت النقاط":"تم")
-  }catch(e){toast(e.message||"تعذّر التنفيذ")}
+    toast(k==="join"?"تم تسجيلك، شكرًا 💛":k==="done"?"بارك الله فيكم! 🎉 اتسجلت النقاط":"تم");return true
+  }catch(e){console.error(e);toast(e.code==="permission-denied"?"قواعد Firebase مانعة الكتابة (permission-denied)":(e.code?e.code+": ":"")+(e.message||"تعذّر التنفيذ"));return false}
 }
 
 /* التفاصيل والتنسيق */
 function openP(id){
+  const dr=$("#cm")?$("#cm").value:"";
   const p=find(id);if(!p)return;openId=id;const j=mine(p),s=ST[p.st];let act="";
   if(AU){
     if(p.st==="full"){
@@ -187,8 +192,10 @@ function openP(id){
     if(k==="date"){x=$("#dt").value;if(!x)return toast("اختر الموعد")}
     if(k==="cm"){x=$("#cm").value.trim();if(!x)return}
     if(k==="done"){const f=$("#af").files[0];if(f){x=await img(f);if(!x)return toast("تعذّر قراءة الصورة")}}
-    await act(id,k,x)
+    const ok=await act(id,k,x);
+    if(k==="cm"&&ok&&$("#cm"))$("#cm").value=""
   };
+  if(dr&&$("#cm"))$("#cm").value=dr;
 }
 
 /* منشور جديد */
@@ -229,7 +236,14 @@ function notify(p,id){
   if(!nb&&!sk)return;
   const m="منشور جديد"+(nb?" قريب منك ("+fm(d)+")":"")+": "+p.title,b=$("#ban");
   b.textContent="🔔 "+m;b.style.display="block";b.onclick=()=>{b.style.display="none";openP(id)};clearTimeout(notify.t);notify.t=setTimeout(()=>b.style.display="none",9000);
-  try{if(Notification.permission==="granted")new Notification("ضبعاوي",{body:m})}catch(e){}
+  sysNotif(m)
+}
+async function sysNotif(m){
+  try{
+    if(!("Notification" in window)||Notification.permission!=="granted")return;
+    const r=SW||await navigator.serviceWorker.ready;
+    await r.showNotification("ضبعاوي",{body:m,dir:"rtl",lang:"ar",vibrate:[200,100,200]})
+  }catch(e){try{new Notification("ضبعاوي",{body:m})}catch(_){}}
 }
 onSnapshot(query(collection(db,"posts"),orderBy("ts","desc"),limit(60)),snap=>{
   P=snap.docs.map(d=>({...d.data(),id:d.id}));
@@ -250,7 +264,11 @@ function meView(){
   <div class="card"><b>الإشعارات</b><p class="sub" style="margin:6px 0">تصلك تنبيهات المنشورات القريبة منك ومهاراتك عندما يكون الموقع مفتوحًا.</p><button class="btn alt" id="nt">تفعيل الإشعارات</button></div>
   <button class="btn alt" id="lo" style="width:100%">تسجيل الخروج</button></div>`;
   $("#sk").onclick=async e=>{const s=e.target.dataset.s;if(!s)return;ME.skills=ME.skills.includes(s)?ME.skills.filter(x=>x!==s):[...ME.skills,s];if(!ME.skills.length)ME.skills=["أي شخص"];try{await updateDoc(doc(db,"users",AU.uid),{skills:ME.skills})}catch(e){}meView()};
-  $("#nt").onclick=async()=>{try{const r=await Notification.requestPermission();toast(r==="granted"?"تم تفعيل الإشعارات 🔔":"الإشعارات غير مفعّلة في المتصفح")}catch(e){toast("المتصفح لا يدعم الإشعارات")}};
+  $("#nt").onclick=async()=>{
+    if(!("Notification" in window))return toast("المتصفح لا يدعم الإشعارات");
+    if(Notification.permission==="denied")return toast("الإشعارات محظورة: افتح إعدادات الموقع في كروم (🔒 جنب العنوان) واسمح بالإشعارات");
+    try{const r=await Notification.requestPermission();if(r==="granted"){toast("تم تفعيل الإشعارات 🔔");sysNotif("الإشعارات شغّالة ✅")}else toast("لم تُفعَّل الإشعارات")}catch(e){toast("تعذّر طلب الإذن")}
+  };
   $("#lo").onclick=()=>signOut(auth);
 }
 function draw(){
