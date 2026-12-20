@@ -65,6 +65,9 @@ const safe=u=>/^(data:image\/jpeg;base64,|https:\/\/)/.test(u||"")?u:"";
 const SK=["كهربائي","سباك","نجار","مبلّط سيراميك","عامل دهان","عامل نظافة","أي شخص"];
 const ST={open:["مفتوحة","#d93636"],full:["اكتمل العدد","#e8890c"],doing:["جارٍ التنفيذ","#2b7de0"],done:["تم الإصلاح ✅","#2f9e5f"]};
 function toast(t){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",3200)}
+function say(t){const b=$("#ban");b.textContent="⚠️ "+t;b.style.display="block";b.onclick=()=>{b.style.display="none"};clearTimeout(say.t);say.t=setTimeout(()=>b.style.display="none",15000)}
+window.addEventListener("error",e=>say("خطأ في الصفحة: "+e.message));
+window.addEventListener("unhandledrejection",e=>say("خطأ: "+((e.reason&&(e.reason.code||e.reason.message))||e.reason)));
 function sheet(h){$("#sb").innerHTML=h;$("#sheet").classList.add("show")}
 function closeSheet(){$("#sheet").classList.remove("show");openId=null}
 $("#sheet").addEventListener("click",e=>{if(e.target.id==="sheet")closeSheet()});
@@ -146,6 +149,10 @@ $("#main").addEventListener("click",async e=>{
   const a=e.target.closest("[data-a]");if(a)return act(a.dataset.id,"join");
 });
 async function act(id,k,x){
+  const wd=setTimeout(()=>say("الكتابة معلّقة: السيرفر مش بيرد بعد 8 ثواني"),8000);
+  try{say("جارٍ التنفيذ ("+k+")...");const r=await act0(id,k,x);if(r)$("#ban").style.display="none";return r}finally{clearTimeout(wd)}
+}
+async function act0(id,k,x){
   if(!AU)return login();
   try{
     if(k==="cm"){
@@ -165,7 +172,7 @@ async function act(id,k,x){
       if(k==="done"){p.st="done";if(x)p.after=x}
     });
     toast(k==="join"?"تم تسجيلك، شكرًا 💛":k==="done"?"بارك الله فيكم! 🎉 اتسجلت النقاط":"تم");return true
-  }catch(e){console.error(e);toast(e.code==="permission-denied"?"قواعد Firebase مانعة الكتابة (permission-denied)":(e.code?e.code+": ":"")+(e.message||"تعذّر التنفيذ"));return false}
+  }catch(e){console.error(e);say(e.code==="permission-denied"?"قواعد Firebase مانعة الكتابة (permission-denied)":(e.code?e.code+": ":"")+(e.message||"تعذّر التنفيذ"));return false}
 }
 
 /* التفاصيل والتنسيق */
