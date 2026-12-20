@@ -52,7 +52,7 @@ label{font-size:14px;color:var(--mute)}
 <div id="ban"></div><div id="sheet"><div id="sb"></div></div><div id="toast" role="status"></div>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {getAuth,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,sendPasswordResetEmail} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getAuth,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,sendPasswordResetEmail,signInWithPopup,GoogleAuthProvider,FacebookAuthProvider} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {getFirestore,collection,doc,setDoc,getDoc,updateDoc,onSnapshot,query,orderBy,limit,runTransaction,arrayUnion,deleteDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 /* ===== ضع إعدادات مشروع Firebase هنا (الخطوات في README.md) ===== */
@@ -69,13 +69,13 @@ function say(t){const b=$("#ban");b.textContent="⚠️ "+t;b.style.display="blo
 window.addEventListener("error",e=>say("خطأ في الصفحة: "+e.message));
 window.addEventListener("unhandledrejection",e=>say("خطأ: "+((e.reason&&(e.reason.code||e.reason.message))||e.reason)));
 function sheet(h){$("#sb").innerHTML=h;$("#sheet").classList.add("show")}
-function closeSheet(){$("#sheet").classList.remove("show");openId=null}
+function closeSheet(){$("#sheet").classList.remove("show");openId=null;cmImg=""}
 $("#sheet").addEventListener("click",e=>{if(e.target.id==="sheet")closeSheet()});
 if(!FB.apiKey||FB.apiKey==="YOUR_API_KEY"){$("#main").innerHTML=`<div class="pad"><div class="card"><b>الموقع جاهز، ناقصه إعدادات Firebase.</b><p>افتح README.md واتبع الخطوات، ثم الصق الإعدادات في أول ملف index.html.</p></div></div>`;$("#fab").style.display="none";throw new Error("no firebase config")}
 
 let SW=null;if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").then(r=>{SW=r}).catch(()=>{});
 const app=initializeApp(FB),auth=getAuth(app),db=getFirestore(app);
-let AU=null,ME=null,P=[],here=null,flt="all",view="feed",openId=null,first=true,seenBan=0;
+let AU=null,ME=null,P=[],here=null,flt="all",view="feed",openId=null,first=true,seenBan=0,cmImg="";
 
 /* أدوات */
 const hav=(a,b,c,d)=>{const r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 12742000*Math.asin(Math.sqrt(x))};
@@ -88,7 +88,7 @@ const mutate=(id,fn)=>runTransaction(db,async t=>{const ref=doc(db,"posts",id),s
 const find=id=>P.find(p=>p.id===id);
 const ADMIN="xwomgjl810@gmail.com",isAdm=()=>AU&&AU.email&&AU.email.toLowerCase()===ADMIN;
 const mine=p=>AU&&p.parts.find(x=>x.u===AU.uid);
-function honorList(){const m={};P.filter(p=>p.st==="done").forEach(p=>p.parts.forEach(x=>{const v=m[x.u]||(m[x.u]={u:x.u,n:x.n,p:0,f:0});v.p+=10;v.f++}));return Object.values(m).sort((a,b)=>b.p-a.p)}
+function honorList(){const m={};P.filter(p=>p.st==="done").forEach(p=>p.parts.forEach(x=>{const v=m[x.u]||(m[x.u]={u:x.u,n:x.n,p:0,f:0});v.p+=5;v.f++}));return Object.values(m).sort((a,b)=>b.p-a.p)}
 const myPts=()=>honorList().find(v=>AU&&v.u===AU.uid)?.p||0;
 
 /* الدخول */
@@ -97,7 +97,7 @@ onAuthStateChanged(auth,async u=>{
   try{const s=await getDoc(doc(db,"users",u.uid));if(s.exists())ME=s.data();else if(!ME)ME={name:(u.email||"ضبعاوي").split("@")[0],phone:"",skills:["أي شخص"]}}catch(e){if(!ME)ME={name:"ضبعاوي",phone:"",skills:["أي شخص"]}}
   here=await gps(6000);draw()
 });
-const errAr=e=>({"auth/email-already-in-use":"هذا البريد مسجل من قبل","auth/weak-password":"كلمة السر ضعيفة (6 أحرف على الأقل)","auth/invalid-credential":"البريد أو كلمة السر غير صحيحة","auth/invalid-email":"البريد غير صحيح","auth/too-many-requests":"محاولات كثيرة، انتظر قليلًا","auth/network-request-failed":"لا يوجد اتصال بالإنترنت"}[e.code]||"حدث خطأ، حاول مرة أخرى");
+const errAr=e=>({"auth/email-already-in-use":"هذا البريد مسجل من قبل","auth/weak-password":"كلمة السر ضعيفة (6 أحرف على الأقل)","auth/invalid-credential":"البريد أو كلمة السر غير صحيحة","auth/invalid-email":"البريد غير صحيح","auth/too-many-requests":"محاولات كثيرة، انتظر قليلًا","auth/network-request-failed":"لا يوجد اتصال بالإنترنت","auth/popup-closed-by-user":"اتقفلت نافذة الدخول","auth/cancelled-popup-request":"اتقفلت نافذة الدخول","auth/popup-blocked":"المتصفح منع نافذة الدخول، اسمح بالنوافذ المنبثقة","auth/operation-not-allowed":"الطريقة دي لسه مش متفعّلة في Firebase","auth/unauthorized-domain":"الموقع ده مش مضاف في Authorized domains في Firebase"}[e.code]||"حدث خطأ، حاول مرة أخرى");
 function login(up){
   let sel=[];
   sheet(`<h2 style="margin-top:0">${up?"حساب جديد":"تسجيل الدخول"}</h2>
@@ -106,9 +106,20 @@ function login(up){
   <label>كلمة السر</label><input type="password" id="pw" dir="ltr" autocomplete="${up?"new-password":"current-password"}">
   ${up?`<label>مهاراتك</label><div class="chips" id="sk" style="margin:6px 0 14px">${SK.map(s=>`<button type="button" class="chip" data-s="${s}">${s}</button>`).join("")}</div>`:""}
   <button class="btn" id="go" style="width:100%">${up?"إنشاء الحساب":"دخول"}</button>
+  <div class="sub" style="text-align:center;margin:12px 0 6px">أو</div><button class="btn alt" id="gg" style="width:100%;margin-bottom:8px">الدخول بحساب جوجل</button><button class="btn alt" id="fbk" style="width:100%">الدخول بفيسبوك</button>
   <div class="row" style="margin-top:12px"><button class="chip" id="sw">${up?"عندي حساب":"حساب جديد"}</button>${up?"":'<button class="chip" id="fg">نسيت كلمة السر</button>'}</div>`);
   if(up)$("#sk").onclick=e=>{const s=e.target.dataset.s;if(!s)return;sel=sel.includes(s)?sel.filter(x=>x!==s):[...sel,s];e.target.classList.toggle("on")};
   $("#sw").onclick=()=>login(!up);
+  const soc=async prov=>{
+    try{
+      const c=await signInWithPopup(auth,prov),u=c.user,r=doc(db,"users",u.uid),sn=await getDoc(r);
+      if(!sn.exists()){const prof={name:((u.displayName||u.email||"ضبعاوي").split(/[ @]/)[0]).slice(0,20),email:u.email||"",phone:"",skills:["أي شخص"]};await setDoc(r,prof);ME=prof}
+      try{if("Notification" in window&&Notification.permission==="default")Notification.requestPermission()}catch(e){}
+      closeSheet();draw();toast("أهلًا بك في ضبعاوي 💛")
+    }catch(e){console.error(e);toast(errAr(e))}
+  };
+  $("#gg").onclick=()=>soc(new GoogleAuthProvider());
+  $("#fbk").onclick=()=>soc(new FacebookAuthProvider());
   if(!up)$("#fg").onclick=async()=>{const em=$("#em").value.trim();if(!em)return toast("اكتب بريدك أولًا");try{await sendPasswordResetEmail(auth,em);toast("أرسلنا رابط تغيير كلمة السر لبريدك")}catch(e){toast(errAr(e))}};
   $("#go").onclick=async()=>{
     const em=$("#em").value.trim(),pw=$("#pw").value;
@@ -156,7 +167,7 @@ async function act0(id,k,x){
   if(!AU)return login();
   try{
     if(k==="cm"){
-      await updateDoc(doc(db,"posts",id),{cm:arrayUnion({n:ME.name,t:x})});
+      const c={n:ME.name,t:x||""};if(cmImg)c.i=cmImg;await updateDoc(doc(db,"posts",id),{cm:arrayUnion(c)});
       toast("تم إرسال التعليق 💬");return true
     }
     await mutate(id,p=>{
@@ -191,11 +202,23 @@ function openP(id){
   <p><span class="pill" style="background:${s[1]}">${s[0]}</span> ${p.danger?'<span class="danger">⚠️ للمختصين فقط</span>':""}</p>
   <div class="chips" style="margin-bottom:12px">${p.parts.map(x=>`<span class="chip">${esc(x.n)}${x.c?" ✓":""}</span>`).join("")||"<span class='sub'>لا مشاركين بعد. كن أول واحد!</span>"}</div>
   ${acts}
-  <h3 style="margin:16px 0 4px;font-size:16px">التنسيق</h3>${p.cm.map((c,i)=>`<div class="cm"><b>${esc(c.n)}:</b> ${esc(c.t)} ${isAdm()?`<button class="chip" data-k="dc" data-i="${i}">🗑 حذف</button>`:""}</div>`).join("")}${isAdm()?`<button class="btn alt danger" data-k="dp" style="width:100%;margin-top:14px">🗑 حذف المنشور كله (مشرف)</button>`:""}
-  ${AU?`<div class="row" style="margin-top:8px"><input type="text" id="cm" placeholder="مثال: إن شاء الله ننزل الساعة ٥" style="margin:0"><button class="btn" data-k="cm">إرسال</button></div>`:`<button class="btn" data-k="lg" style="width:100%;margin-top:8px">سجّل دخولك للمشاركة</button>`}`);
+  <h3 style="margin:16px 0 4px;font-size:16px">التنسيق</h3>${p.cm.map((c,i)=>`<div class="cm"><b>${esc(c.n)}:</b> ${esc(c.t)}${c.i&&safe(c.i)?`<img class="img" src="${esc(safe(c.i))}" alt="صورة" style="max-height:240px">`:""} ${isAdm()?`<button class="chip" data-k="dc" data-i="${i}">🗑 حذف</button>`:""}</div>`).join("")}${isAdm()?`<div class="card" style="margin-top:14px"><b>أدوات المشرف</b>${p.st!=="done"?`<br><label>صورة «بعد» (اختياري)</label><input type="file" id="afa" accept="image/*"><button class="btn" data-k="fin" style="width:100%;margin-bottom:8px">✅ تم الإصلاح</button>`:`<button class="btn alt" data-k="reopen" style="width:100%;margin:8px 0">↩ إرجاعها لمفتوحة</button>`}<button class="btn alt danger" data-k="dp" style="width:100%">🗑 حذف المنشور كله</button></div>`:""}
+  ${AU?`<div class="row" style="margin-top:8px"><input type="text" id="cm" placeholder="مثال: إن شاء الله ننزل الساعة ٥" style="margin:0"><button class="btn" data-k="cm">إرسال</button></div><div style="margin-top:8px">${cmImg?`<img src="${esc(cmImg)}" class="ph" style="width:80px;aspect-ratio:1" alt=""> <button class="chip" data-k="rmimg">إلغاء الصورة</button>`:`<label class="chip" style="display:inline-block">📷 إضافة صورة<input type="file" id="cmf" accept="image/*" hidden></label>`}</div>`:`<button class="btn" data-k="lg" style="width:100%;margin-top:8px">سجّل دخولك للمشاركة</button>`}`);
   $("#sb").onclick=async e=>{
     const k=e.target.dataset.k;if(!k)return;
     if(k==="x")return closeSheet();if(k==="lg")return login();
+    if(k==="rmimg"){cmImg="";return openP(id)}
+    if(k==="fin"||k==="reopen"){
+      if(!isAdm())return;
+      try{
+        if(k==="fin"){
+          const f=$("#afa")&&$("#afa").files[0],u={st:"done"};
+          if(f){const a=await img(f);if(!a)return toast("تعذّر قراءة الصورة");u.after=a}
+          await updateDoc(doc(db,"posts",id),u);toast("المنشور اتحوّل لـ «تم الإصلاح» ✅");closeSheet()
+        }else{const q=find(id);await updateDoc(doc(db,"posts",id),{st:q.parts.length>=q.need?"full":"open"});toast("اتفتح المنشور تاني")}
+      }catch(err){console.error(err);say(err.code==="permission-denied"?"القواعد في Firebase مش مسمحة (permission-denied)":(err.code||"تعذّر التنفيذ"))}
+      return
+    }
     if(k==="dc"||k==="dp"){
       if(!isAdm())return;
       if(!confirm(k==="dp"?"تحذف المنشور كله؟":"تحذف التعليق ده؟"))return;
@@ -207,11 +230,13 @@ function openP(id){
     }
     let x;
     if(k==="date"){x=$("#dt").value;if(!x)return toast("اختر الموعد")}
-    if(k==="cm"){x=$("#cm").value.trim();if(!x)return}
+    if(k==="cm"){x=$("#cm").value.trim();if(!x&&!cmImg)return}
     if(k==="done"){const f=$("#af").files[0];if(f){x=await img(f);if(!x)return toast("تعذّر قراءة الصورة")}}
     const ok=await act(id,k,x);
-    if(k==="cm"&&ok&&$("#cm"))$("#cm").value=""
+    if(k==="cm"&&ok){cmImg="";if($("#cm"))$("#cm").value="";openP(id)}
   };
+  const cf=$("#cmf");
+  if(cf)cf.onchange=async()=>{const f=cf.files[0];if(!f)return;const d=await img(f);if(!d)return toast("تعذّر قراءة الصورة");cmImg=d;openP(id)};
   if(dr&&$("#cm"))$("#cm").value=dr;
 }
 
@@ -296,6 +321,10 @@ function draw(){
   ({feed,honor,me:meView})[view]()
 }
 $("#nav").onclick=e=>{const v=e.target.dataset.v;if(v){view=v;draw()}};
+if("Notification" in window&&Notification.permission==="default"){
+  const ask=()=>{document.removeEventListener("pointerdown",ask);Notification.requestPermission().then(r=>{if(r==="granted")sysNotif("الإشعارات شغّالة ✅")}).catch(()=>{})};
+  document.addEventListener("pointerdown",ask)
+}
 draw();
 </script>
 </body>
