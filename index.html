@@ -53,7 +53,7 @@ label{font-size:14px;color:var(--mute)}
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,sendPasswordResetEmail} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {getFirestore,collection,doc,setDoc,getDoc,updateDoc,onSnapshot,query,orderBy,limit,runTransaction,arrayUnion} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getFirestore,collection,doc,setDoc,getDoc,updateDoc,onSnapshot,query,orderBy,limit,runTransaction,arrayUnion,deleteDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 /* ===== ضع إعدادات مشروع Firebase هنا (الخطوات في README.md) ===== */
 const FB={apiKey:"AIzaSyDUpqpr88V5LDNtZ3VHDUxwqJqup4RZ9lg",authDomain:"dabaawi-3951b.firebaseapp.com",projectId:"dabaawi-3951b",appId:"1:723966811881:web:50d8d0183a46cc4178da78"};
@@ -83,6 +83,7 @@ const img=file=>new Promise(r=>{const f=new FileReader();f.onload=()=>{const i=n
 const gps=(ms=8000)=>new Promise(r=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>r({la:p.coords.latitude,ln:p.coords.longitude}),()=>r(null),{enableHighAccuracy:true,timeout:ms}):r(null));
 const mutate=(id,fn)=>runTransaction(db,async t=>{const ref=doc(db,"posts",id),s=await t.get(ref);if(!s.exists())throw Error("المنشور غير موجود");const p=s.data();fn(p);t.set(ref,p)});
 const find=id=>P.find(p=>p.id===id);
+const ADMIN="xwomgjl810@gmail.com",isAdm=()=>AU&&AU.email&&AU.email.toLowerCase()===ADMIN;
 const mine=p=>AU&&p.parts.find(x=>x.u===AU.uid);
 function honorList(){const m={};P.filter(p=>p.st==="done").forEach(p=>p.parts.forEach(x=>{const v=m[x.u]||(m[x.u]={u:x.u,n:x.n,p:0,f:0});v.p+=10;v.f++}));return Object.values(m).sort((a,b)=>b.p-a.p)}
 const myPts=()=>honorList().find(v=>AU&&v.u===AU.uid)?.p||0;
@@ -183,11 +184,20 @@ function openP(id){
   <p><span class="pill" style="background:${s[1]}">${s[0]}</span> ${p.danger?'<span class="danger">⚠️ للمختصين فقط</span>':""}</p>
   <div class="chips" style="margin-bottom:12px">${p.parts.map(x=>`<span class="chip">${esc(x.n)}${x.c?" ✓":""}</span>`).join("")||"<span class='sub'>لا مشاركين بعد. كن أول واحد!</span>"}</div>
   ${act}
-  <h3 style="margin:16px 0 4px;font-size:16px">التنسيق</h3>${p.cm.map(c=>`<div class="cm"><b>${esc(c.n)}:</b> ${esc(c.t)}</div>`).join("")}
+  <h3 style="margin:16px 0 4px;font-size:16px">التنسيق</h3>${p.cm.map((c,i)=>`<div class="cm"><b>${esc(c.n)}:</b> ${esc(c.t)} ${isAdm()?`<button class="chip" data-k="dc" data-i="${i}">🗑 حذف</button>`:""}</div>`).join("")}${isAdm()?`<button class="btn alt danger" data-k="dp" style="width:100%;margin-top:14px">🗑 حذف المنشور كله (مشرف)</button>`:""}
   ${AU?`<div class="row" style="margin-top:8px"><input type="text" id="cm" placeholder="مثال: إن شاء الله ننزل الساعة ٥" style="margin:0"><button class="btn" data-k="cm">إرسال</button></div>`:`<button class="btn" data-k="lg" style="width:100%;margin-top:8px">سجّل دخولك للمشاركة</button>`}`);
   $("#sb").onclick=async e=>{
     const k=e.target.dataset.k;if(!k)return;
     if(k==="x")return closeSheet();if(k==="lg")return login();
+    if(k==="dc"||k==="dp"){
+      if(!isAdm())return;
+      if(!confirm(k==="dp"?"تحذف المنشور كله؟":"تحذف التعليق ده؟"))return;
+      try{
+        if(k==="dp"){await deleteDoc(doc(db,"posts",id));closeSheet();toast("تم حذف المنشور")}
+        else{const q=find(id),i=+e.target.dataset.i;await updateDoc(doc(db,"posts",id),{cm:q.cm.filter((_,j)=>j!==i)});toast("تم حذف التعليق")}
+      }catch(err){console.error(err);toast(err.code==="permission-denied"?"القواعد في Firebase مش مسمحة بالحذف":(err.code||"تعذّر الحذف"))}
+      return
+    }
     let x;
     if(k==="date"){x=$("#dt").value;if(!x)return toast("اختر الموعد")}
     if(k==="cm"){x=$("#cm").value.trim();if(!x)return}
